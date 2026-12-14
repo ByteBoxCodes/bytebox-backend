@@ -101,22 +101,61 @@ class RewardCatalogSyncInitializerTest {
         assertEquals(25, existingBugSlayer.getConditionValue2());
         assertFalse(existingBugSlayer.isPremiumRequired());
 
-        // Streak rewards synced with STREAK conditions (7, 15, 30)
+        // Milestone updates (Level 30 -> 40, Level 40 -> 60, Level 50 -> 90)
+        assertTrue(savedRewards.stream().anyMatch(r ->
+                "emerald-matrix-frame".equals(r.getValue())
+                        && r.getType() == RewardType.AVATAR
+                        && r.getConditionValue() == 30
+                        && Integer.valueOf(40).equals(r.getConditionValue2())));
+        assertTrue(savedRewards.stream().anyMatch(r ->
+                "rising-coder".equals(r.getValue())
+                        && r.getType() == RewardType.TITLE
+                        && r.getConditionValue() == 40
+                        && Integer.valueOf(60).equals(r.getConditionValue2())));
+        assertTrue(savedRewards.stream().anyMatch(r ->
+                "algorithm-knight".equals(r.getValue())
+                        && r.getType() == RewardType.BADGE
+                        && r.getConditionValue() == 50
+                        && Integer.valueOf(90).equals(r.getConditionValue2())));
+
+        // Streak rewards (7, 15, 30, 50) & ByteBox Elite (100 solved)
         assertTrue(savedRewards.stream().anyMatch(r ->
                 "streak-7".equals(r.getValue())
+                        && r.getType() == RewardType.BADGE
                         && r.getConditionType() == ConditionType.STREAK
-                        && r.getConditionValue() == 7
-                        && !r.isPremiumRequired()));
+                        && r.getConditionValue() == 7));
         assertTrue(savedRewards.stream().anyMatch(r ->
                 "streak-15".equals(r.getValue())
+                        && r.getType() == RewardType.BADGE
                         && r.getConditionType() == ConditionType.STREAK
-                        && r.getConditionValue() == 15
-                        && !r.isPremiumRequired()));
+                        && r.getConditionValue() == 15));
         assertTrue(savedRewards.stream().anyMatch(r ->
                 "streak-30".equals(r.getValue())
+                        && r.getType() == RewardType.BADGE
                         && r.getConditionType() == ConditionType.STREAK
-                        && r.getConditionValue() == 30
-                        && !r.isPremiumRequired()));
+                        && r.getConditionValue() == 30));
+        assertTrue(savedRewards.stream().anyMatch(r ->
+                "streak-legend".equals(r.getValue())
+                        && r.getType() == RewardType.TITLE
+                        && r.getConditionType() == ConditionType.STREAK
+                        && r.getConditionValue() == 50));
+        assertTrue(savedRewards.stream().anyMatch(r ->
+                "bytebox-elite".equals(r.getValue())
+                        && r.getType() == RewardType.TITLE
+                        && r.getConditionType() == ConditionType.SOLVED
+                        && r.getConditionValue() == 100));
+
+        // Shop-only collectibles (280 & 620 BC)
+        assertTrue(savedRewards.stream().anyMatch(r ->
+                "binary-titan".equals(r.getValue())
+                        && r.getType() == RewardType.BADGE
+                        && r.isShopOnly()
+                        && r.getConditionValue() == 280));
+        assertTrue(savedRewards.stream().anyMatch(r ->
+                "royal-gold-frame".equals(r.getValue())
+                        && r.getType() == RewardType.AVATAR
+                        && r.isShopOnly()
+                        && r.getConditionValue() == 620));
 
         // Existing player's level/XP reconciled and stale equipped rewards cleared
         assertEquals(3, staleUser.getLevel());

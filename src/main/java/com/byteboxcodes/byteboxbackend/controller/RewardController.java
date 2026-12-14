@@ -33,6 +33,16 @@ public class RewardController {
                 .build();
     }
 
+    @GetMapping("/public/{username}")
+    public ApiResponse<List<RewardResponse>> getPublicRewards(@PathVariable String username) {
+        List<RewardResponse> rewards = rewardService.getPublicRewards(username);
+        return ApiResponse.<List<RewardResponse>>builder()
+                .success(true)
+                .message("Public rewards fetched successfully")
+                .data(rewards)
+                .build();
+    }
+
     @PostMapping("/claim/{rewardId}")
     public ApiResponse<String> claimReward(@PathVariable String rewardId) {
         rewardService.claimReward(rewardId);

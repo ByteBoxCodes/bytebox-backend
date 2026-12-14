@@ -91,28 +91,16 @@ public class RewardServiceImpl implements RewardService {
             case TITLE -> reward.getValue().equals(user.getActiveTitle());
             case AVATAR -> reward.getValue().equals(user.getActiveAvatar());
             case CARD -> reward.getValue().equals(user.getActiveCard());
-            case XP -> false; // XP rewards are not equippable
+            case BADGE, XP -> false; // Badges & XP are not equippable
         };
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // GET /api/rewards/my — all rewards with eligible/claimed/equipped flags
-    // ─────────────────────────────────────────────────────────────────────────
-
-    @Override
-    @Transactional
-    public List<RewardResponse> getMyRewards() {
-        User user = getCurrentUser();
-        syncUserLevelFromPoints(user);
-
+    private List<RewardResponse> buildRewardsForUser(User user) {
         List<Reward> allRewards = rewardRepository.findByActiveTrue();
-
-        // If reward table is empty, return empty list gracefully
         if (allRewards.isEmpty()) {
             return List.of();
         }
 
-        // Get claimed reward IDs for this user
         Set<String> claimedRewardIds = userRewardRepository.findByUser_Id(user.getId())
                 .stream()
                 .map(ur -> ur.getReward().getId())
@@ -135,6 +123,27 @@ public class RewardServiceImpl implements RewardService {
                         .shopOnly(reward.isShopOnly())
                         .build())
                 .toList();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // GET /api/rewards/my — all rewards with eligible/claimed/equipped flags
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @Override
+    @Transactional
+    public List<RewardResponse> getMyRewards() {
+        User user = getCurrentUser();
+        syncUserLevelFromPoints(user);
+        return buildRewardsForUser(user);
+    }
+
+    @Override
+    @Transactional
+    public List<RewardResponse> getPublicRewards(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        syncUserLevelFromPoints(user);
+        return buildRewardsForUser(user);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -218,6 +227,7 @@ public class RewardServiceImpl implements RewardService {
             case TITLE -> user.setActiveTitle(reward.getValue());
             case AVATAR -> user.setActiveAvatar(reward.getValue());
             case CARD -> user.setActiveCard(reward.getValue());
+            case BADGE -> throw new RuntimeException("Badges cannot be equipped");
             case XP -> throw new RuntimeException("XP rewards cannot be equipped");
         }
 
@@ -240,6 +250,7 @@ public class RewardServiceImpl implements RewardService {
             case TITLE -> user.setActiveTitle(null);
             case AVATAR -> user.setActiveAvatar(null);
             case CARD -> user.setActiveCard(null);
+            case BADGE -> throw new RuntimeException("Badges cannot be unequipped");
             case XP -> throw new RuntimeException("XP rewards cannot be unequipped");
         }
 

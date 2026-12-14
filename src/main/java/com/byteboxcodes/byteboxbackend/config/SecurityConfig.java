@@ -43,6 +43,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/topics/**").permitAll()
                         .requestMatchers("/api/problems/**").permitAll()
                         .requestMatchers("/api/platform/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/rewards/public/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/profile/*").permitAll()
 
                         .anyRequest().authenticated())

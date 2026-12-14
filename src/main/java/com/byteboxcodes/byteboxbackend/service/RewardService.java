@@ -9,6 +9,8 @@ public interface RewardService {
 
     List<RewardResponse> getMyRewards();
 
+    List<RewardResponse> getPublicRewards(String username);
+
     void claimReward(String rewardId);
 
     void equipReward(String rewardId);
