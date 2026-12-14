@@ -76,7 +76,13 @@ public class SubmissionServiceImpl implements SubmissionService {
 
                         if (diff == 1) {
                                 user.setCurrentStreak(user.getCurrentStreak() + 1);
+                                user.setLostStreak(0);
+                                user.setLostStreakDate(null);
                         } else if (diff > 1) {
+                                if (user.getCurrentStreak() > 0) {
+                                        user.setLostStreak(user.getCurrentStreak());
+                                        user.setLostStreakDate(lastDate);
+                                }
                                 user.setCurrentStreak(1);
                         }
                 }

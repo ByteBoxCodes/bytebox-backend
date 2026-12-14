@@ -1,7 +1,11 @@
 package com.byteboxcodes.byteboxbackend.service.impl;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -17,6 +21,7 @@ import com.byteboxcodes.byteboxbackend.repository.SubmissionRepository;
 import com.byteboxcodes.byteboxbackend.repository.UserRepository;
 import com.byteboxcodes.byteboxbackend.repository.UserRewardRepository;
 import com.byteboxcodes.byteboxbackend.service.RewardService;
+import com.byteboxcodes.byteboxbackend.util.LevelSyncUtil;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -63,26 +68,7 @@ public class RewardServiceImpl implements RewardService {
     }
 
     private void syncUserLevelFromPoints(User user) {
-        int totalPoints = user.getPoints() == null ? 0 : Math.max(0, user.getPoints());
-        int currentLevel = user.getLevel() == null ? 1 : user.getLevel();
-        int currentLevelXp = user.getLevelXp() == null ? 0 : Math.max(0, user.getLevelXp());
-
-        // Compute expected (level, levelXp) from total points using the same 10 + level * 3 curve
-        int expectedLevel = 1;
-        int remainingXp = totalPoints;
-        while (true) {
-            int requiredXp = 10 + (expectedLevel * 3);
-            if (remainingXp >= requiredXp) {
-                remainingXp -= requiredXp;
-                expectedLevel++;
-            } else {
-                break;
-            }
-        }
-
-        if (currentLevel != expectedLevel || currentLevelXp != remainingXp) {
-            user.setLevel(expectedLevel);
-            user.setLevelXp(remainingXp);
+        if (LevelSyncUtil.syncFromTotalPoints(user)) {
             userRepository.save(user);
         }
     }
@@ -142,10 +128,11 @@ public class RewardServiceImpl implements RewardService {
                         .conditionValue(reward.getConditionValue())
                         .conditionType2(reward.getConditionType2())
                         .conditionValue2(reward.getConditionValue2())
-                        .eligible(isEligible(user, reward))
+                        .eligible(!reward.isShopOnly() && isEligible(user, reward))
                         .claimed(claimedRewardIds.contains(reward.getId()))
                         .equipped(isEquipped(user, reward))
                         .premiumRequired(reward.isPremiumRequired())
+                        .shopOnly(reward.isShopOnly())
                         .build())
                 .toList();
     }
@@ -165,6 +152,10 @@ public class RewardServiceImpl implements RewardService {
 
         if (!reward.isActive()) {
             throw new RuntimeException("This reward is no longer available");
+        }
+
+        if (reward.isShopOnly()) {
+            throw new RuntimeException("This reward can only be purchased in the ByteBox Shop");
         }
 
         if (reward.isPremiumRequired() && !user.isPremium()) {
@@ -253,5 +244,55 @@ public class RewardServiceImpl implements RewardService {
         }
 
         userRepository.save(user);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // POST /api/rewards/streak-restore — one-time recovery of broken streak
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @Override
+    @Transactional
+    public Map<String, Object> restoreStreak() {
+        User user = getCurrentUser();
+
+        int availableRestores = user.getStreakRestoreCount();
+        if (availableRestores <= 0) {
+            throw new RuntimeException("No Streak Restores available. Collect one in Byte Pass or Shop.");
+        }
+
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        boolean brokenBeforeTodaySubmit = user.getCurrentStreak() > 0
+                && user.getLastAcceptedDate() != null
+                && ChronoUnit.DAYS.between(user.getLastAcceptedDate(), today) > 1;
+        int savedLost = user.getLostStreak() == null ? 0 : user.getLostStreak();
+
+        if (!brokenBeforeTodaySubmit && savedLost <= 0) {
+            throw new RuntimeException("Your streak is already active — no recovery needed.");
+        }
+
+        int restoredStreak;
+        if (brokenBeforeTodaySubmit) {
+            restoredStreak = user.getCurrentStreak();
+        } else {
+            int todayProgress = today.equals(user.getLastAcceptedDate()) ? user.getCurrentStreak() : 0;
+            restoredStreak = savedLost + todayProgress;
+        }
+
+        user.setStreakRestores(availableRestores - 1);
+        user.setCurrentStreak(restoredStreak);
+        if (restoredStreak > user.getMaxStreak()) {
+            user.setMaxStreak(restoredStreak);
+        }
+        user.setLastAcceptedDate(today);
+        user.setLostStreak(0);
+        user.setLostStreakDate(null);
+
+        userRepository.save(user);
+
+        return Map.of(
+                "currentStreak", user.getEffectiveCurrentStreak(),
+                "maxStreak", user.getMaxStreak(),
+                "streakRestores", user.getStreakRestoreCount(),
+                "recoverableStreak", 0);
     }
 }

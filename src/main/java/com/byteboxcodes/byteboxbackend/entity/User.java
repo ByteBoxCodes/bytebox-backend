@@ -117,6 +117,25 @@ public class User {
     @Column(name = "active_card")
     private String activeCard;
 
+    @Builder.Default
+    @Column(name = "spent_coins", nullable = false, columnDefinition = "integer default 0")
+    private Integer spentCoins = 0;
+
+    @Builder.Default
+    @Column(name = "bonus_coins", nullable = false, columnDefinition = "integer default 0")
+    private Integer bonusCoins = 0;
+
+    @Builder.Default
+    @Column(name = "streak_restores", nullable = false, columnDefinition = "integer default 0")
+    private Integer streakRestores = 0;
+
+    @Builder.Default
+    @Column(name = "lost_streak", nullable = false, columnDefinition = "integer default 0")
+    private Integer lostStreak = 0;
+
+    @Column(name = "lost_streak_date")
+    private LocalDate lostStreakDate;
+
     private LocalDateTime createdAt;
 
     public Integer getCurrentStreak() {
@@ -140,5 +159,24 @@ public class User {
 
     public Integer getMaxStreak() {
         return maxStreak == null ? 0 : maxStreak;
+    }
+
+    public int getAvailableByteCoins() {
+        int earned = (points == null ? 0 : points) + (bonusCoins == null ? 0 : bonusCoins);
+        int spent = spentCoins == null ? 0 : spentCoins;
+        return Math.max(0, earned - spent);
+    }
+
+    public int getStreakRestoreCount() {
+        return streakRestores == null ? 0 : Math.max(0, streakRestores);
+    }
+
+    public int getRecoverableStreakCount() {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        if (currentStreak != null && currentStreak > 0 && lastAcceptedDate != null
+                && ChronoUnit.DAYS.between(lastAcceptedDate, today) > 1) {
+            return currentStreak;
+        }
+        return lostStreak != null && lostStreak > 0 ? lostStreak : 0;
     }
 }

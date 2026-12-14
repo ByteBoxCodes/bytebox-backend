@@ -1,6 +1,7 @@
 package com.byteboxcodes.byteboxbackend.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,6 +60,16 @@ public class RewardController {
                 .success(true)
                 .message("Reward unequipped successfully")
                 .data("Reward unequipped")
+                .build();
+    }
+
+    @PostMapping("/streak-restore")
+    public ApiResponse<Map<String, Object>> restoreStreak() {
+        Map<String, Object> data = rewardService.restoreStreak();
+        return ApiResponse.<Map<String, Object>>builder()
+                .success(true)
+                .message("Streak restored successfully")
+                .data(data)
                 .build();
     }
 }

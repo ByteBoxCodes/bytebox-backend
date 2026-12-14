@@ -29,4 +29,5 @@ public class RewardResponse {
     private boolean claimed;         // user already claimed it
     private boolean equipped;        // currently active on profile
     private boolean premiumRequired; // requires active Byte Pass PRO subscription
+    private boolean shopOnly;        // unlocked via Shop purchase with Byte Coins
 }

@@ -15,6 +15,9 @@ public class HeaderProfileResponse {
     private Integer levelXp;
     private Integer currentStreak;
     private Integer maxStreak;
+    private Integer streakRestores;
+    private Integer recoverableStreak;
+    private Integer byteCoins;
     private boolean isPremium;
 
     private String activeTitle;

@@ -57,6 +57,10 @@ public class Reward {
     private boolean premiumRequired = false;
 
     @Builder.Default
+    @Column(name = "shop_only", nullable = false, columnDefinition = "boolean default false")
+    private boolean shopOnly = false;
+
+    @Builder.Default
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean active = true;
 }

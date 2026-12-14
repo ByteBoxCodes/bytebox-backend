@@ -20,7 +20,9 @@ import com.byteboxcodes.byteboxbackend.repository.ProblemRespository;
 import com.byteboxcodes.byteboxbackend.repository.SubmissionRepository;
 import com.byteboxcodes.byteboxbackend.repository.UserRepository;
 import com.byteboxcodes.byteboxbackend.service.ProfileService;
+import com.byteboxcodes.byteboxbackend.util.LevelSyncUtil;
 
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -231,6 +233,7 @@ public class ProfileServiceImpl implements ProfileService {
         }
 
         @Override
+        @Transactional
         public HeaderProfileResponse getHeaderDetails() {
 
                 String email = (String) SecurityContextHolder
@@ -241,6 +244,10 @@ public class ProfileServiceImpl implements ProfileService {
                 User user = userRepository.findByEmail(email)
                                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+                if (LevelSyncUtil.syncFromTotalPoints(user)) {
+                        userRepository.save(user);
+                }
+
                 return HeaderProfileResponse.builder()
                                 .username(user.getUsername())
                                 .name(user.getName())
@@ -250,6 +257,9 @@ public class ProfileServiceImpl implements ProfileService {
                                 .levelXp(user.getLevelXp())
                                 .currentStreak(user.getEffectiveCurrentStreak())
                                 .maxStreak(user.getMaxStreak())
+                                .streakRestores(user.getStreakRestoreCount())
+                                .recoverableStreak(user.getRecoverableStreakCount())
+                                .byteCoins(user.getAvailableByteCoins())
                                 .isPremium(user.isPremium())
                                 .activeTitle(user.getActiveTitle())
                                 .activeAvatar(user.getActiveAvatar())
