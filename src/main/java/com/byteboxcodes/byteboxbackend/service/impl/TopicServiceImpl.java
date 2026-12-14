@@ -1,5 +1,6 @@
 package com.byteboxcodes.byteboxbackend.service.impl;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,23 @@ public class TopicServiceImpl implements TopicService {
     private final ProblemRespository problemRespository;
     private final SubmissionRepository submissionRepository;
     private final UserRepository userRepository;
+
+    private int getTopicOrderPriority(String name) {
+        if (name == null) {
+            return 100;
+        }
+        String lower = name.toLowerCase();
+        if (lower.contains("input")) return 1;
+        if (lower.contains("operator")) return 2;
+        if (lower.contains("condition")) return 3;
+        if (lower.contains("loop")) return 4;
+        if (lower.contains("pattern")) return 5;
+        if (lower.contains("function")) return 6;
+        if (lower.contains("array")) return 7;
+        if (lower.contains("string")) return 8;
+        if (lower.contains("math")) return 9;
+        return 100;
+    }
 
     @Override
     public List<TopicResponse> getAllTopics() {
@@ -70,6 +88,8 @@ public class TopicServiceImpl implements TopicService {
         }
 
         return topics.stream()
+                .sorted(Comparator.comparingInt((Topic t) -> getTopicOrderPriority(t.getName()))
+                        .thenComparing(Topic::getId))
                 .map(topic -> {
 
                     Long total = totalMap.getOrDefault(topic.getId(), 0L);

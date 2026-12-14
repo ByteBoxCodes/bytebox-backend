@@ -20,7 +20,9 @@ public class PublicUserProfileResponse {
     private String name;
     private String bio;
     private String avatarUrl;
+    private Integer level;
     private Integer points;
+    private Integer levelXp;
     private boolean isPremium;
     private ProgrammingLanguage preferredLanguage;
     private String githubUsername;

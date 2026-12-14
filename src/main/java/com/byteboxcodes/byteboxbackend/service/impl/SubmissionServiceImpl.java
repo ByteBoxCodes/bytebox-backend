@@ -189,6 +189,7 @@ public class SubmissionServiceImpl implements SubmissionService {
                                 }
 
                                 user.setPoints((user.getPoints() == null ? 0 : user.getPoints()) + pointsToAward);
+                                user.setLevelXp((user.getLevelXp() == null ? 0 : user.getLevelXp()) + pointsToAward);
 
                                 // Check for topic completion bonus
                                 if (problem.getTopic() != null) {
@@ -201,6 +202,19 @@ public class SubmissionServiceImpl implements SubmissionService {
                                         if (totalActiveProblemsInTopic > 0
                                                         && solvedProblemsInTopic == totalActiveProblemsInTopic) {
                                                 user.setPoints(user.getPoints() + 100);
+                                                user.setLevelXp(user.getLevelXp() + 100);
+                                        }
+                                }
+
+                                // Update Level: Need 3 more xp per level. Level 1 -> 2 needs 13xp, 2 -> 3 needs 16xp
+                                while (true) {
+                                        int currentLevel = user.getLevel() == null ? 1 : user.getLevel();
+                                        int requiredXp = 10 + (currentLevel * 3);
+                                        if (user.getLevelXp() >= requiredXp) {
+                                                user.setLevelXp(user.getLevelXp() - requiredXp);
+                                                user.setLevel(currentLevel + 1);
+                                        } else {
+                                                break;
                                         }
                                 }
 
