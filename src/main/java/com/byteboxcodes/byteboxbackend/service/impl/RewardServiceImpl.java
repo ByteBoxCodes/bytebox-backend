@@ -62,11 +62,36 @@ public class RewardServiceImpl implements RewardService {
         return true;
     }
 
+    private void syncUserLevelFromPoints(User user) {
+        int totalPoints = user.getPoints() == null ? 0 : Math.max(0, user.getPoints());
+        int currentLevel = user.getLevel() == null ? 1 : user.getLevel();
+        int currentLevelXp = user.getLevelXp() == null ? 0 : Math.max(0, user.getLevelXp());
+
+        // Compute expected (level, levelXp) from total points using the same 10 + level * 3 curve
+        int expectedLevel = 1;
+        int remainingXp = totalPoints;
+        while (true) {
+            int requiredXp = 10 + (expectedLevel * 3);
+            if (remainingXp >= requiredXp) {
+                remainingXp -= requiredXp;
+                expectedLevel++;
+            } else {
+                break;
+            }
+        }
+
+        if (currentLevel != expectedLevel || currentLevelXp != remainingXp) {
+            user.setLevel(expectedLevel);
+            user.setLevelXp(remainingXp);
+            userRepository.save(user);
+        }
+    }
+
     private boolean checkCondition(User user, com.byteboxcodes.byteboxbackend.entity.ConditionType type, int target) {
         return switch (type) {
             case LEVEL -> (user.getLevel() == null ? 1 : user.getLevel()) >= target;
             case SOLVED -> submissionRepository.countSolvedProblems(user.getId()) >= target;
-            case STREAK -> user.getMaxStreak() >= target;
+            case STREAK -> Math.max(user.getMaxStreak(), user.getEffectiveCurrentStreak()) >= target;
             case XP -> (user.getPoints() == null ? 0 : user.getPoints()) >= target;
         };
     }
@@ -89,8 +114,10 @@ public class RewardServiceImpl implements RewardService {
     // ─────────────────────────────────────────────────────────────────────────
 
     @Override
+    @Transactional
     public List<RewardResponse> getMyRewards() {
         User user = getCurrentUser();
+        syncUserLevelFromPoints(user);
 
         List<Reward> allRewards = rewardRepository.findByActiveTrue();
 
@@ -131,6 +158,7 @@ public class RewardServiceImpl implements RewardService {
     @Transactional
     public void claimReward(String rewardId) {
         User user = getCurrentUser();
+        syncUserLevelFromPoints(user);
 
         Reward reward = rewardRepository.findById(rewardId)
                 .orElseThrow(() -> new RuntimeException("Reward not found"));
