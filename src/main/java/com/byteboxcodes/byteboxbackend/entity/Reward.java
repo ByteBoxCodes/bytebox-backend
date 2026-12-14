@@ -53,6 +53,10 @@ public class Reward {
     private Integer conditionValue2;
 
     @Builder.Default
+    @Column(name = "premium_required", nullable = false, columnDefinition = "boolean default false")
+    private boolean premiumRequired = false;
+
+    @Builder.Default
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean active = true;
 }

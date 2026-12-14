@@ -12,6 +12,8 @@ public interface RewardRepository extends JpaRepository<Reward, String> {
 
     List<Reward> findByActiveTrue();
 
+    List<Reward> findAllByValue(String value);
+
     List<Reward> findByTypeAndActiveTrue(RewardType type);
 
     List<Reward> findByConditionTypeAndConditionValueLessThanEqualAndActiveTrue(

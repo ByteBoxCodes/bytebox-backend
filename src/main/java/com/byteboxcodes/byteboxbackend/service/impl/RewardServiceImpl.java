@@ -118,6 +118,7 @@ public class RewardServiceImpl implements RewardService {
                         .eligible(isEligible(user, reward))
                         .claimed(claimedRewardIds.contains(reward.getId()))
                         .equipped(isEquipped(user, reward))
+                        .premiumRequired(reward.isPremiumRequired())
                         .build())
                 .toList();
     }
@@ -136,6 +137,10 @@ public class RewardServiceImpl implements RewardService {
 
         if (!reward.isActive()) {
             throw new RuntimeException("This reward is no longer available");
+        }
+
+        if (reward.isPremiumRequired() && !user.isPremium()) {
+            throw new RuntimeException("PRO Pass subscription is required to claim this reward");
         }
 
         if (userRewardRepository.existsByUser_IdAndReward_Id(user.getId(), rewardId)) {

@@ -25,7 +25,8 @@ public class RewardResponse {
     private ConditionType conditionType2; // null if single condition
     private Integer conditionValue2;
 
-    private boolean eligible;   // user meets the condition
-    private boolean claimed;    // user already claimed it
-    private boolean equipped;   // currently active on profile
+    private boolean eligible;        // user meets the condition
+    private boolean claimed;         // user already claimed it
+    private boolean equipped;        // currently active on profile
+    private boolean premiumRequired; // requires active Byte Pass PRO subscription
 }
