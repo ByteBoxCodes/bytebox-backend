@@ -19,8 +19,6 @@ public class PublicProfileResponse {
     private String avatarUrl;
     private ProgrammingLanguage preferredLanguage;
     private Integer points;
-    private Integer level;
-    private Integer levelXp;
     private Long totalProblemsolved;
     private boolean isPremium;
 

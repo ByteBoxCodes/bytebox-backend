@@ -64,7 +64,6 @@ public class RewardServiceImpl implements RewardService {
 
     private boolean checkCondition(User user, com.byteboxcodes.byteboxbackend.entity.ConditionType type, int target) {
         return switch (type) {
-            case LEVEL -> user.getLevel() >= target;
             case SOLVED -> submissionRepository.countSolvedProblems(user.getId()) >= target;
             case STREAK -> user.getMaxStreak() >= target;
             case XP -> (user.getPoints() == null ? 0 : user.getPoints()) >= target;
@@ -158,18 +157,6 @@ public class RewardServiceImpl implements RewardService {
         if (reward.getType() == com.byteboxcodes.byteboxbackend.entity.RewardType.XP) {
             int bonusXp = Integer.parseInt(reward.getValue());
             user.setPoints((user.getPoints() == null ? 0 : user.getPoints()) + bonusXp);
-            user.setLevelXp((user.getLevelXp() == null ? 0 : user.getLevelXp()) + bonusXp);
-
-            // Level up check
-            while (true) {
-                int requiredXp = 10 + (user.getLevel() * 3);
-                if (user.getLevelXp() >= requiredXp) {
-                    user.setLevelXp(user.getLevelXp() - requiredXp);
-                    user.setLevel(user.getLevel() + 1);
-                } else {
-                    break;
-                }
-            }
             userRepository.save(user);
         }
     }

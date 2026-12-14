@@ -14,8 +14,6 @@ public class LeaderboardResponse {
     private String name;
     private String avatarUrl;
     private Integer points;
-    private Integer level;
-    private Integer levelXp;
     private Long totalProblemsolved;
     private boolean isPremium;
     private String activeTitle;

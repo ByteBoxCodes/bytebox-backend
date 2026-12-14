@@ -11,8 +11,6 @@ public class HeaderProfileResponse {
     private String name;
     private String avatarUrl;
     private Integer points;
-    private Integer level;
-    private Integer levelXp;
     private Integer currentStreak;
     private Integer maxStreak;
     private boolean isPremium;
