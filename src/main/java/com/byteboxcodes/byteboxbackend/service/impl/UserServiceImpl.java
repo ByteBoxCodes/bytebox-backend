@@ -6,10 +6,13 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.byteboxcodes.byteboxbackend.dto.LeaderboardPageResponse;
 import com.byteboxcodes.byteboxbackend.dto.LeaderboardResponse;
 import com.byteboxcodes.byteboxbackend.dto.LoginRequest;
 import com.byteboxcodes.byteboxbackend.dto.ProfileUpdateRequest;
@@ -331,7 +334,45 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<LeaderboardResponse> getLeaderboard() {
-        return userRepository.getLeaderboard();
+    public LeaderboardPageResponse getLeaderboard(int page, int size, String sortBy, String search) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(50, Math.max(1, size));
+        String normalizedSort = "solved".equalsIgnoreCase(sortBy) ? "solved" : "points";
+        String searchPattern = (search == null || search.isBlank())
+                ? null
+                : "%" + search.trim().toLowerCase() + "%";
+
+        PageRequest pageable = PageRequest.of(safePage, safeSize);
+        PageRequest topThreePageable = PageRequest.of(0, 3);
+
+        Page<LeaderboardResponse> pageResult;
+        List<LeaderboardResponse> topThree;
+
+        if ("solved".equals(normalizedSort)) {
+            pageResult = userRepository.getLeaderboardBySolved(searchPattern, pageable);
+            topThree = userRepository.getLeaderboardBySolved(null, topThreePageable).getContent();
+        } else {
+            pageResult = userRepository.getLeaderboardByPoints(searchPattern, pageable);
+            topThree = userRepository.getLeaderboardByPoints(null, topThreePageable).getContent();
+        }
+
+        for (int i = 0; i < topThree.size(); i++) {
+            topThree.get(i).setRank(i + 1);
+        }
+
+        List<LeaderboardResponse> content = pageResult.getContent();
+        int baseRank = safePage * safeSize;
+        for (int i = 0; i < content.size(); i++) {
+            content.get(i).setRank(baseRank + i + 1);
+        }
+
+        return LeaderboardPageResponse.builder()
+                .content(content)
+                .topThree(topThree)
+                .page(pageResult.getNumber())
+                .size(pageResult.getSize())
+                .totalElements(pageResult.getTotalElements())
+                .totalPages(pageResult.getTotalPages())
+                .build();
     }
 }

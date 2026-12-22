@@ -1,8 +1,6 @@
 package com.byteboxcodes.byteboxbackend.service;
 
-import java.util.List;
-
-import com.byteboxcodes.byteboxbackend.dto.LeaderboardResponse;
+import com.byteboxcodes.byteboxbackend.dto.LeaderboardPageResponse;
 import com.byteboxcodes.byteboxbackend.dto.LoginRequest;
 import com.byteboxcodes.byteboxbackend.dto.ProfileUpdateRequest;
 import com.byteboxcodes.byteboxbackend.dto.PublicProfileResponse;
@@ -29,5 +27,5 @@ public interface UserService {
 
     void resetPassword(String token, String newPassword);
 
-    List<LeaderboardResponse> getLeaderboard();
+    LeaderboardPageResponse getLeaderboard(int page, int size, String sortBy, String search);
 }

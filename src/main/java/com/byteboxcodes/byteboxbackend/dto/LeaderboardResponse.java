@@ -21,4 +21,30 @@ public class LeaderboardResponse {
     private String activeTitle;
     private String activeAvatar;
     private String activeCard;
+    private Integer rank;
+
+    public LeaderboardResponse(
+            String username,
+            String name,
+            String avatarUrl,
+            Integer points,
+            Integer level,
+            Integer levelXp,
+            Long totalProblemsolved,
+            boolean isPremium,
+            String activeTitle,
+            String activeAvatar,
+            String activeCard) {
+        this.username = username;
+        this.name = name;
+        this.avatarUrl = avatarUrl;
+        this.points = points;
+        this.level = level;
+        this.levelXp = levelXp;
+        this.totalProblemsolved = totalProblemsolved;
+        this.isPremium = isPremium;
+        this.activeTitle = activeTitle;
+        this.activeAvatar = activeAvatar;
+        this.activeCard = activeCard;
+    }
 }

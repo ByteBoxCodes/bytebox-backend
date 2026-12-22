@@ -1,7 +1,5 @@
 package com.byteboxcodes.byteboxbackend.controller;
 
-import java.util.List;
-
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -13,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.byteboxcodes.byteboxbackend.dto.ApiResponse;
 import com.byteboxcodes.byteboxbackend.dto.ForgotPasswordRequest;
 import com.byteboxcodes.byteboxbackend.dto.GoogleAuthRequst;
-import com.byteboxcodes.byteboxbackend.dto.LeaderboardResponse;
+import com.byteboxcodes.byteboxbackend.dto.LeaderboardPageResponse;
 import com.byteboxcodes.byteboxbackend.dto.LoginRequest;
 import com.byteboxcodes.byteboxbackend.dto.PreferredLanguageRequest;
 import com.byteboxcodes.byteboxbackend.dto.ResetPasswordRequest;
@@ -79,11 +77,15 @@ public class UserController {
     }
 
     @GetMapping("/leaderboard")
-    public ApiResponse<List<LeaderboardResponse>> getLeaderboard() {
-        return ApiResponse.<List<LeaderboardResponse>>builder()
+    public ApiResponse<LeaderboardPageResponse> getLeaderboard(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "points") String sortBy,
+            @RequestParam(required = false) String search) {
+        return ApiResponse.<LeaderboardPageResponse>builder()
                 .success(true)
                 .message("Leaderboard fetched successfully")
-                .data(userService.getLeaderboard())
+                .data(userService.getLeaderboard(page, size, sortBy, search))
                 .build();
     }
 
