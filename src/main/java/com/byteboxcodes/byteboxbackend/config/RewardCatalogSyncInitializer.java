@@ -1,14 +1,21 @@
 package com.byteboxcodes.byteboxbackend.config;
 
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import javax.sql.DataSource;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.byteboxcodes.byteboxbackend.entity.ConditionType;
 import com.byteboxcodes.byteboxbackend.entity.Reward;
@@ -19,17 +26,25 @@ import com.byteboxcodes.byteboxbackend.repository.UserRepository;
 import com.byteboxcodes.byteboxbackend.util.LevelSyncUtil;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
- * Synchronizes the Byte Pass and Collectible Rewards catalog with PostgreSQL,
- * deactivates deprecated rewards, and reconciles user levels from total XP points.
+ * Synchronizes PostgreSQL enum check constraints, the Byte Pass and Collectible
+ * Rewards catalog, and user levels from total XP points.
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class RewardCatalogSyncInitializer implements ApplicationRunner {
 
     private final RewardRepository rewardRepository;
     private final UserRepository userRepository;
+
+    @Autowired(required = false)
+    private DataSource dataSource;
+
+    @Autowired(required = false)
+    private TransactionTemplate transactionTemplate;
 
     private record RewardSpec(
             String value,
@@ -89,10 +104,64 @@ public class RewardCatalogSyncInitializer implements ApplicationRunner {
                     ConditionType.XP, 620, null, null, false, true));
 
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
-        syncRewardsCatalog();
-        syncUsersLevelsAndEquippedRewards();
+        ensurePostgresRewardConstraintsUpToDate();
+
+        Runnable syncTask = () -> {
+            syncRewardsCatalog();
+            syncUsersLevelsAndEquippedRewards();
+        };
+
+        if (transactionTemplate != null) {
+            transactionTemplate.executeWithoutResult(status -> syncTask.run());
+        } else {
+            syncTask.run();
+        }
+    }
+
+    private void ensurePostgresRewardConstraintsUpToDate() {
+        if (dataSource == null) {
+            return;
+        }
+        try (Connection conn = dataSource.getConnection()) {
+            String product = conn.getMetaData().getDatabaseProductName();
+            if (product == null || !product.toLowerCase().contains("postgresql")) {
+                return;
+            }
+            if (!conn.getAutoCommit()) {
+                conn.setAutoCommit(true);
+            }
+
+            List<String> constraintNames = new ArrayList<>();
+            try (Statement st = conn.createStatement();
+                    ResultSet rs = st.executeQuery(
+                            "SELECT c.conname FROM pg_constraint c "
+                                    + "JOIN pg_class t ON c.conrelid = t.oid "
+                                    + "WHERE t.relname = 'rewards' AND c.contype = 'c'")) {
+                while (rs.next()) {
+                    constraintNames.add(rs.getString(1));
+                }
+            }
+
+            try (Statement st = conn.createStatement()) {
+                for (String name : constraintNames) {
+                    String escaped = "\"" + name.replace("\"", "\"\"") + "\"";
+                    st.execute("ALTER TABLE rewards DROP CONSTRAINT IF EXISTS " + escaped);
+                }
+                st.execute(
+                        "ALTER TABLE rewards ADD CONSTRAINT rewards_type_check "
+                                + "CHECK (type IN ('TITLE', 'AVATAR', 'BADGE', 'CARD', 'XP'))");
+                st.execute(
+                        "ALTER TABLE rewards ADD CONSTRAINT rewards_condition_type_check "
+                                + "CHECK (condition_type IN ('LEVEL', 'SOLVED', 'STREAK', 'XP'))");
+                st.execute(
+                        "ALTER TABLE rewards ADD CONSTRAINT rewards_condition_type2_check "
+                                + "CHECK (condition_type2 IS NULL OR condition_type2 IN ('LEVEL', 'SOLVED', 'STREAK', 'XP'))");
+            }
+            log.info("Synchronized PostgreSQL check constraints on rewards table");
+        } catch (Exception ex) {
+            log.warn("Could not refresh PostgreSQL rewards check constraints: {}", ex.getMessage());
+        }
     }
 
     private void syncRewardsCatalog() {

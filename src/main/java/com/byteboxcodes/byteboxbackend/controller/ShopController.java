@@ -36,47 +36,25 @@ public class ShopController {
     private final UserRewardRepository userRewardRepository;
 
     private record ShopItemSpec(String id, String title, int cost, String category, String deliveryType,
-            String rewardValue) {
+            String rewardValue, int streakRestores) {
     }
 
     public record RedeemRequest(String itemId) {
     }
 
     private static final Map<String, ShopItemSpec> CATALOG = Map.ofEntries(
-            Map.entry("royal-gold-frame",
-                    new ShopItemSpec("royal-gold-frame", "Royal Gold Frame", 620, "COLLECTIBLE", "Account Perk",
-                            "royal-gold-frame")),
             Map.entry("binary-titan",
                     new ShopItemSpec("binary-titan", "Binary Titan Crest", 280, "COLLECTIBLE", "Account Perk",
-                            "binary-titan")),
-            Map.entry("amazon-500",
-                    new ShopItemSpec("amazon-500", "Amazon Gift Card ₹500", 1500, "GIFT_CARD", "Instant Code", null)),
-            Map.entry("amazon-1000",
-                    new ShopItemSpec("amazon-1000", "Amazon Gift Card ₹1,000", 2800, "GIFT_CARD", "Instant Code",
-                            null)),
-            Map.entry("flipkart-500",
-                    new ShopItemSpec("flipkart-500", "Flipkart e-Gift Voucher ₹500", 1500, "GIFT_CARD", "Instant Code",
-                            null)),
-            Map.entry("steam-500",
-                    new ShopItemSpec("steam-500", "Steam Wallet Code ₹500", 1600, "GIFT_CARD", "Instant Code", null)),
-            Map.entry("pro-50-coupon",
-                    new ShopItemSpec("pro-50-coupon", "ByteBox PRO — 50% Off", 400, "COUPON", "Instant Code", null)),
-            Map.entry("food-treat-250",
-                    new ShopItemSpec("food-treat-250", "Food Delivery Coupon ₹250", 750, "COUPON", "Instant Code",
-                            null)),
-            Map.entry("course-400",
-                    new ShopItemSpec("course-400", "Tech Course Discount ₹400", 900, "COUPON", "Instant Code", null)),
-            Map.entry("bytebox-tshirt",
-                    new ShopItemSpec("bytebox-tshirt", "ByteBox Developer Tee", 3200, "SWAG", "Shipping", null)),
-            Map.entry("bytebox-stickers",
-                    new ShopItemSpec("bytebox-stickers", "ByteBox Sticker Pack", 600, "SWAG", "Shipping", null)),
-            Map.entry("desk-mat",
-                    new ShopItemSpec("desk-mat", "Algorithmic Desk Mat", 2400, "SWAG", "Shipping", null)),
-            Map.entry("pro-pass-1m",
-                    new ShopItemSpec("pro-pass-1m", "1 Month ByteBox PRO Pass", 1200, "PERK", "Account Perk", null)),
-            Map.entry("streak-restore-pack",
-                    new ShopItemSpec("streak-restore-pack", "Streak Restore Pack (2×)", 350, "PERK", "Account Perk",
-                            null)));
+                            "binary-titan", 0)),
+            Map.entry("royal-gold-frame",
+                    new ShopItemSpec("royal-gold-frame", "Royal Gold Frame", 620, "COLLECTIBLE", "Account Perk",
+                            "royal-gold-frame", 0)),
+            Map.entry("streak-restore",
+                    new ShopItemSpec("streak-restore", "Streak Restore", 70, "PERK", "Account Perk",
+                            null, 1)),
+            Map.entry("google-play-99",
+                    new ShopItemSpec("google-play-99", "Google Play Redeem Code ₹99", 1000, "GIFT_CARD",
+                            "Instant Code", null, 0)));
 
     private User getCurrentUser() {
         String email = (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -143,10 +121,8 @@ public class ShopController {
 
         user.setSpentCoins((user.getSpentCoins() == null ? 0 : user.getSpentCoins()) + spec.cost());
 
-        if ("streak-restore-pack".equals(spec.id())) {
-            user.setStreakRestores(user.getStreakRestoreCount() + 2);
-        } else if ("pro-pass-1m".equals(spec.id())) {
-            user.setPremium(true);
+        if (spec.streakRestores() > 0) {
+            user.setStreakRestores(user.getStreakRestoreCount() + spec.streakRestores());
         }
 
         if (spec.rewardValue() != null) {
