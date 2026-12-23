@@ -3,6 +3,7 @@ package com.byteboxcodes.byteboxbackend.service.impl;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -13,6 +14,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import com.byteboxcodes.byteboxbackend.dto.LeaderboardPageResponse;
 import com.byteboxcodes.byteboxbackend.dto.LeaderboardResponse;
@@ -50,8 +55,16 @@ public class UserServiceImpl implements UserService {
     private final EmailService emailService;
     private final SubmissionRepository submissionRepository;
 
+    private static final Set<String> PROD_ALLOWED_ORIGINS = Set.of(
+            "https://byteboxcodes.com",
+            "https://www.byteboxcodes.com",
+            "https://app.byteboxcodes.com");
+
     @Value("${google.client.id}")
     private String googleClientId;
+
+    @Value("${app.frontend.url:https://byteboxcodes.com}")
+    private String configuredFrontendUrl;
 
     @Override
     @Transactional
@@ -89,7 +102,8 @@ public class UserServiceImpl implements UserService {
                 .build();
         emailVerificationRepository.save(emailVerificationToken);
 
-        sendAfterCommit(() -> emailService.sendVerificationEmail(user.getEmail(), token));
+        String frontendBaseUrl = resolveFrontendBaseUrl();
+        sendAfterCommit(() -> emailService.sendVerificationEmail(user.getEmail(), token, frontendBaseUrl));
 
     }
 
@@ -220,7 +234,8 @@ public class UserServiceImpl implements UserService {
 
         emailVerificationRepository.save(verificationToken);
 
-        sendAfterCommit(() -> emailService.sendVerificationEmail(user.getEmail(), token));
+        String frontendBaseUrl = resolveFrontendBaseUrl();
+        sendAfterCommit(() -> emailService.sendVerificationEmail(user.getEmail(), token, frontendBaseUrl));
     }
 
     @Override
@@ -336,7 +351,31 @@ public class UserServiceImpl implements UserService {
 
         emailVerificationRepository.save(passwordResetToken);
 
-        sendAfterCommit(() -> emailService.sendPasswordResetEmail(user.getEmail(), token));
+        String frontendBaseUrl = resolveFrontendBaseUrl();
+        sendAfterCommit(() -> emailService.sendPasswordResetEmail(user.getEmail(), token, frontendBaseUrl));
+    }
+
+    private String resolveFrontendBaseUrl() {
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs != null) {
+            HttpServletRequest req = attrs.getRequest();
+            String origin = req.getHeader("Origin");
+            if (origin != null) {
+                String normalized = origin.trim().replaceAll("/+$", "");
+                if (PROD_ALLOWED_ORIGINS.contains(normalized)) {
+                    return normalized;
+                }
+                String serverName = req.getServerName();
+                boolean isLocalBackend = "localhost".equalsIgnoreCase(serverName)
+                        || "127.0.0.1".equals(serverName);
+                if (isLocalBackend && "http://localhost:5173".equals(normalized)) {
+                    return normalized;
+                }
+            }
+        }
+        return (configuredFrontendUrl != null && !configuredFrontendUrl.isBlank())
+                ? configuredFrontendUrl.trim()
+                : "https://byteboxcodes.com";
     }
 
     private void sendAfterCommit(Runnable task) {

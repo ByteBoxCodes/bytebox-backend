@@ -24,7 +24,7 @@ public class EmailServiceImpl implements EmailService {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    @Value("${app.frontend.url}")
+    @Value("${app.frontend.url:https://byteboxcodes.com}")
     private String frontendUrl;
 
     @Value("${resend.api.key:}")
@@ -39,7 +39,13 @@ public class EmailServiceImpl implements EmailService {
     @Override
     @Async
     public void sendVerificationEmail(String email, String token) {
-        String verificationLink = buildFrontendLink("/verify?token=" + token);
+        sendVerificationEmail(email, token, null);
+    }
+
+    @Override
+    @Async
+    public void sendVerificationEmail(String email, String token, String frontendBaseUrl) {
+        String verificationLink = buildFrontendLink(frontendBaseUrl, "/verify?token=" + token);
         String subject = "Verify Your Email - ByteBoxCodes";
         String text = "Click the link below to verify your email:\n\n"
                 + verificationLink
@@ -57,7 +63,13 @@ public class EmailServiceImpl implements EmailService {
     @Override
     @Async
     public void sendPasswordResetEmail(String email, String token) {
-        String resetLink = buildFrontendLink("/reset-password?token=" + token);
+        sendPasswordResetEmail(email, token, null);
+    }
+
+    @Override
+    @Async
+    public void sendPasswordResetEmail(String email, String token, String frontendBaseUrl) {
+        String resetLink = buildFrontendLink(frontendBaseUrl, "/reset-password?token=" + token);
         String subject = "Reset Your Password - ByteBoxCodes";
         String text = "Click the link below to reset your password:\n\n"
                 + resetLink
@@ -110,8 +122,10 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    private String buildFrontendLink(String path) {
-        String base = frontendUrl != null ? frontendUrl.trim() : "http://localhost:5173";
+    private String buildFrontendLink(String overrideBaseUrl, String path) {
+        String base = hasText(overrideBaseUrl)
+                ? overrideBaseUrl.trim()
+                : (hasText(frontendUrl) ? frontendUrl.trim() : "https://byteboxcodes.com");
         if (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
