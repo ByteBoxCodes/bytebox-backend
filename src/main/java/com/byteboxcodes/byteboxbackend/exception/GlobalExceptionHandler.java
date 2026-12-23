@@ -21,6 +21,26 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler({ IllegalArgumentException.class, IllegalStateException.class })
+    public ResponseEntity<ApiResponse<String>> handleBadRequest(RuntimeException exception) {
+        ApiResponse<String> response = ApiResponse.<String>builder()
+                .success(false)
+                .message(exception.getMessage())
+                .data(null)
+                .build();
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<ApiResponse<String>> handleSecurityException(SecurityException exception) {
+        ApiResponse<String> response = ApiResponse.<String>builder()
+                .success(false)
+                .message(exception.getMessage())
+                .data(null)
+                .build();
+        return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<String>> handleGenericException(Exception exception) {
 

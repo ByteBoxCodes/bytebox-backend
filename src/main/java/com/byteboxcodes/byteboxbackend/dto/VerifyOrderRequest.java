@@ -3,8 +3,8 @@ package com.byteboxcodes.byteboxbackend.dto;
 import lombok.Data;
 
 @Data
-public class VerifySubscriptionRequest {
-    private String razorpaySubscriptionId;
+public class VerifyOrderRequest {
+    private String razorpayOrderId;
     private String razorpayPaymentId;
     private String razorpaySignature;
 }
