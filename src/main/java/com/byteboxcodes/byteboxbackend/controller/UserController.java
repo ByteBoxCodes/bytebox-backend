@@ -66,6 +66,16 @@ public class UserController {
                 .build();
     }
 
+    @PostMapping("/resend-verification")
+    public ApiResponse<String> resendVerification(@RequestBody ForgotPasswordRequest request) {
+        userService.resendVerificationEmail(request.getEmail());
+        return ApiResponse.<String>builder()
+                .success(true)
+                .message("Verification email sent")
+                .data("Verification email sent")
+                .build();
+    }
+
     @PostMapping("/google")
     public ApiResponse<String> googleAuth(@RequestBody GoogleAuthRequst googleAuthRequst) {
         String token = userService.loginWithGoogle(googleAuthRequst.getIdToken());

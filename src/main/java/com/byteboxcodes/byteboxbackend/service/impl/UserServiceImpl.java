@@ -11,6 +11,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.byteboxcodes.byteboxbackend.dto.LeaderboardPageResponse;
 import com.byteboxcodes.byteboxbackend.dto.LeaderboardResponse;
@@ -87,7 +89,7 @@ public class UserServiceImpl implements UserService {
                 .build();
         emailVerificationRepository.save(emailVerificationToken);
 
-        emailService.sendVerificationEmail(user.getEmail(), token);
+        sendAfterCommit(() -> emailService.sendVerificationEmail(user.getEmail(), token));
 
     }
 
@@ -194,6 +196,31 @@ public class UserServiceImpl implements UserService {
         userRepository.save(user);
 
         emailVerificationRepository.delete(verificationToken);
+    }
+
+    @Override
+    @Transactional
+    public void resendVerificationEmail(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("No account found with this email"));
+
+        if (user.isEmailVerified()) {
+            throw new RuntimeException("Email is already verified");
+        }
+
+        String token = UUID.randomUUID().toString();
+
+        EmailVerification verificationToken = emailVerificationRepository.findByUser(user)
+                .orElse(new EmailVerification());
+
+        verificationToken.setToken(token);
+        verificationToken.setUser(user);
+        verificationToken.setTokenType(TokenTypeEnum.EMAIL_VERIFICATION);
+        verificationToken.setExpiryDate(LocalDateTime.now().plusHours(1));
+
+        emailVerificationRepository.save(verificationToken);
+
+        sendAfterCommit(() -> emailService.sendVerificationEmail(user.getEmail(), token));
     }
 
     @Override
@@ -309,7 +336,20 @@ public class UserServiceImpl implements UserService {
 
         emailVerificationRepository.save(passwordResetToken);
 
-        emailService.sendPasswordResetEmail(user.getEmail(), token);
+        sendAfterCommit(() -> emailService.sendPasswordResetEmail(user.getEmail(), token));
+    }
+
+    private void sendAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     @Override

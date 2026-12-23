@@ -19,6 +19,8 @@ public interface UserService {
 
     void verifyEmail(String token);
 
+    void resendVerificationEmail(String email);
+
     String loginWithGoogle(String idTokenString);
 
     void updatePreferredLanguage(ProgrammingLanguage language);
