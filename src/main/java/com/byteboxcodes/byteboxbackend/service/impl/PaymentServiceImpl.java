@@ -71,6 +71,8 @@ public class PaymentServiceImpl implements PaymentService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+        reconcilePendingOrderIfPaid(user);
+
         if (user.isPremium()) {
             throw new IllegalStateException("Your account already has Lifetime PRO access.");
         }
@@ -95,7 +97,10 @@ public class PaymentServiceImpl implements PaymentService {
         orderRequest.put("notes", notes);
 
         Order razorpayOrder = client.orders.create(orderRequest);
-        String orderId = razorpayOrder.get("id");
+        String orderId = razorpayOrder.toJson().optString("id", "");
+        if (isBlank(orderId)) {
+            throw new IllegalStateException("Failed to obtain order ID from Razorpay.");
+        }
 
         LocalDateTime now = LocalDateTime.now();
         Subscription orderRecord = new Subscription();
@@ -171,19 +176,22 @@ public class PaymentServiceImpl implements PaymentService {
             throw new SecurityException("Payment ID has already been used for another order.");
         }
 
-        // Confirm payment details directly with Razorpay Orders/Payments API
+        // Confirm payment details directly with Razorpay API using toJson() to avoid Entity.get() generic inference issues
         RazorpayClient client = requireClient();
         Payment payment = client.payments.fetch(paymentId);
-        String fetchedOrderId = payment.has("order_id") ? String.valueOf(payment.get("order_id")) : null;
-        int fetchedAmount = payment.has("amount") ? ((Number) payment.get("amount")).intValue() : 0;
-        String fetchedCurrency = payment.has("currency") ? String.valueOf(payment.get("currency")) : "";
-        String fetchedStatus = payment.has("status") ? String.valueOf(payment.get("status")) : "";
+        JSONObject paymentJson = payment.toJson();
+
+        String fetchedOrderId = paymentJson.optString("order_id", "");
+        int fetchedAmount = paymentJson.optInt("amount", 0);
+        String fetchedCurrency = paymentJson.optString("currency", "");
+        String fetchedStatus = paymentJson.optString("status", "");
 
         if (!orderId.equals(fetchedOrderId)) {
             throw new SecurityException("Payment order ID mismatch with Razorpay.");
         }
         int expectedAmount = record.getAmountPaise() != null ? record.getAmountPaise() : proAmountPaise;
-        if (fetchedAmount != expectedAmount || !proCurrency.equalsIgnoreCase(fetchedCurrency)) {
+        String expectedCurrency = !isBlank(record.getCurrency()) ? record.getCurrency() : proCurrency;
+        if (fetchedAmount != expectedAmount || !expectedCurrency.equalsIgnoreCase(fetchedCurrency)) {
             throw new SecurityException("Payment amount or currency mismatch.");
         }
         if (!"captured".equalsIgnoreCase(fetchedStatus) && !"authorized".equalsIgnoreCase(fetchedStatus)) {
@@ -252,7 +260,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         Subscription record = recordOpt.get();
         int expectedAmount = record.getAmountPaise() != null ? record.getAmountPaise() : proAmountPaise;
-        String expectedCurrency = record.getCurrency() != null ? record.getCurrency() : proCurrency;
+        String expectedCurrency = !isBlank(record.getCurrency()) ? record.getCurrency() : proCurrency;
 
         if (amountPaid < expectedAmount || !expectedCurrency.equalsIgnoreCase(currency)) {
             log.warn("Webhook order.paid amount/currency mismatch for orderId={}: paid={} {}", orderId, amountPaid, currency);
@@ -265,10 +273,61 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional
     public PaymentStatusResponse getPaymentStatus(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+        reconcilePendingOrderIfPaid(user);
         return buildStatusResponse(user);
+    }
+
+    private void reconcilePendingOrderIfPaid(User user) {
+        if (user.isPremium()) {
+            return;
+        }
+        RazorpayClient client = razorpayClientProvider.getIfAvailable();
+        if (client == null || isBlank(razorpayKeyId) || isBlank(razorpaySecret)) {
+            return;
+        }
+
+        List<Subscription> records = subscriptionRepository.findByUserOrderByStartDateDesc(user);
+        Subscription pendingOrder = records.stream()
+                .filter(s -> !s.isActive()
+                        && "CREATED".equalsIgnoreCase(s.getStatus())
+                        && !isBlank(s.getRazorpayOrderId()))
+                .findFirst()
+                .orElse(null);
+
+        if (pendingOrder == null) {
+            return;
+        }
+
+        try {
+            List<Payment> payments = client.orders.fetchPayments(pendingOrder.getRazorpayOrderId());
+            int expectedAmount = pendingOrder.getAmountPaise() != null ? pendingOrder.getAmountPaise() : proAmountPaise;
+            String expectedCurrency = !isBlank(pendingOrder.getCurrency()) ? pendingOrder.getCurrency() : proCurrency;
+
+            for (Payment payment : payments) {
+                JSONObject json = payment.toJson();
+                String status = json.optString("status", "");
+                int amount = json.optInt("amount", 0);
+                String currency = json.optString("currency", "");
+                String paymentId = json.optString("id", "");
+
+                if ("captured".equalsIgnoreCase(status)
+                        && amount == expectedAmount
+                        && expectedCurrency.equalsIgnoreCase(currency)
+                        && !isBlank(paymentId)) {
+                    activateLifetimeMembership(pendingOrder, user, paymentId, "RECONCILED");
+                    log.info("Reconciled paid Razorpay orderId={} paymentId={} for user={}",
+                            pendingOrder.getRazorpayOrderId(), paymentId, user.getEmail());
+                    return;
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Unable to reconcile pending Razorpay order {}: {}",
+                    pendingOrder.getRazorpayOrderId(), ex.getMessage());
+        }
     }
 
     private void activateLifetimeMembership(Subscription record, User user, String paymentId, String source) {

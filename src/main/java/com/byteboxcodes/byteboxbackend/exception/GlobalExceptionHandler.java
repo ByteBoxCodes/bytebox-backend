@@ -6,8 +6,12 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.byteboxcodes.byteboxbackend.dto.ApiResponse;
+import com.razorpay.RazorpayException;
+
+import lombok.extern.slf4j.Slf4j;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(UserAlreadyExists.class)
@@ -39,6 +43,17 @@ public class GlobalExceptionHandler {
                 .data(null)
                 .build();
         return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(RazorpayException.class)
+    public ResponseEntity<ApiResponse<String>> handleRazorpayException(RazorpayException exception) {
+        log.error("Razorpay API error: {}", exception.getMessage());
+        ApiResponse<String> response = ApiResponse.<String>builder()
+                .success(false)
+                .message("Payment gateway error: " + exception.getMessage())
+                .data(null)
+                .build();
+        return new ResponseEntity<>(response, HttpStatus.BAD_GATEWAY);
     }
 
     @ExceptionHandler(Exception.class)

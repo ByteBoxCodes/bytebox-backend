@@ -18,12 +18,20 @@ public class RazorpayConfig {
     @Value("${razorpay.key.secret:}")
     private String keySecret;
 
+    @Value("${razorpay.webhook.secret:}")
+    private String webhookSecret;
+
     @Bean
     public RazorpayClient razorpayClient() throws Exception {
         if (keyId == null || keyId.isBlank() || keySecret == null || keySecret.isBlank()) {
             log.warn("RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is not configured. Razorpay API calls will fail until configured.");
             return null;
         }
-        return new RazorpayClient(keyId.trim(), keySecret.trim());
+        String trimmedKey = keyId.trim();
+        log.info("Initializing RazorpayClient (keyId={}, secretConfigured={}, webhookSecretConfigured={})",
+                trimmedKey,
+                true,
+                webhookSecret != null && !webhookSecret.isBlank());
+        return new RazorpayClient(trimmedKey, keySecret.trim());
     }
 }
